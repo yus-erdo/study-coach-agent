@@ -18,7 +18,6 @@ from mcp.types import TextContent, Tool
 
 from study_coach.memory.db_init import DEFAULT_DB_PATH, init_knowledge_db
 
-
 server = Server("study-coach-knowledge-base")
 
 

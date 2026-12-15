@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from study_coach.config.settings import Settings, get_settings
@@ -32,7 +32,7 @@ class ConsolidatedMemoryEntry:
     source_session_id: str
     provenance: str = "conversational_consolidation"
     confidence: float = 0.85
-    created_at_iso: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at_iso: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
 def build_memory_service(settings: Settings | None = None) -> Any:

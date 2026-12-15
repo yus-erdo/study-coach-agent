@@ -48,9 +48,7 @@ class PolicyEngine:
             return False
 
         role_allows = self._config.get("roles", {}).get(role, {}).get("allowed_tools", [])
-        if "*" in role_allows or tool_name in role_allows:
-            return True
-        return False
+        return bool("*" in role_allows or tool_name in role_allows)
 
     def requires_hitl_confirmation(self, tool_name: str, *, env: str) -> bool:
         """Return True if a tool requires explicit human-in-the-loop approval before running."""

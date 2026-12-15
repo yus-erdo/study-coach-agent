@@ -8,13 +8,13 @@ Routes each agent task to the optimal Gemini model tier for quality vs. cost/lat
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from study_coach.config.settings import Settings, get_settings
 
 
-class TaskComplexity(str, Enum):
+class TaskComplexity(StrEnum):
     """Semantic routing tiers mapped to specific Gemini model families."""
 
     PLANNING_AND_CRITIQUE = "pro"

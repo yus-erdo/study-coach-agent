@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -84,7 +84,7 @@ class PersistentStudyRepository:
         scored: list[tuple[float, dict[str, str]]] = []
         q_lower = query.lower()
         for row in rows:
-            record = {k: str(row[k]) for k in row.keys()}
+            record = {k: str(v) for k, v in dict(row).items()}
             blob = f"{record['topic_id']} {record['title']} {record['subject']} {record['summary']}"
             score = self._cosine_similarity(query_tokens, self._tokenize(blob))
             if q_lower in blob.lower():
@@ -171,7 +171,7 @@ class PersistentStudyRepository:
                 ef + (0.1 - (5 - recall_quality) * (0.08 + (5 - recall_quality) * 0.02)),
             )
             mastery = round(min(1.0, max(0.0, (recall_quality / 5.0) * 0.7 + min(reps, 5) * 0.06)), 3)
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             next_review = (now + timedelta(days=interval)).date().isoformat()
 
             conn.execute(
@@ -220,7 +220,7 @@ class PersistentStudyRepository:
     ) -> None:
         """Persist a quiz attempt record in SQLite."""
         accuracy = round(correct_answers / total_questions, 3)
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         with self._connect() as conn:
             conn.execute(
                 """

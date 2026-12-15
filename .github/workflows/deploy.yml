@@ -1,8 +1,6 @@
 name: CD — Staging & Gated Production Canary Rollout
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from opentelemetry import trace
@@ -54,7 +54,7 @@ class StructuredJsonFormatter(logging.Formatter):
         )
 
         payload: dict[str, Any] = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "severity": record.levelname,
             "logger": record.name,
             "event": getattr(record, "event", "log"),

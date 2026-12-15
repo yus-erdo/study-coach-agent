@@ -73,10 +73,12 @@ def test_opentelemetry_distributed_tracing_links_parent_and_child_spans() -> Non
     exporter = InMemorySpanExporter()
     configure_tracing(custom_exporter=exporter)
 
-    with trace_agent_span("agent.session", attributes={"session.id": "sess-trace-1"}):
-        with trace_agent_span("agent.think", attributes={"gen_ai.request.model": "gemini-2.5-pro"}):
-            with trace_agent_span("agent.tool", attributes={"tool.name": "retrieve_curriculum_study_notes"}):
-                pass
+    with (
+        trace_agent_span("agent.session", attributes={"session.id": "sess-trace-1"}),
+        trace_agent_span("agent.think", attributes={"gen_ai.request.model": "gemini-2.5-pro"}),
+        trace_agent_span("agent.tool", attributes={"tool.name": "retrieve_curriculum_study_notes"}),
+    ):
+        pass
 
     spans = exporter.get_finished_spans()
     names = [s.name for s in spans]

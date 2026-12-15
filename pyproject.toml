@@ -50,6 +50,9 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["study_coach", "mcp_server"]
+
 [tool.mypy]
 python_version = "3.11"
 warn_return_any = true
