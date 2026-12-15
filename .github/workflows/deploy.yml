@@ -1,0 +1,61 @@
+name: CD — Staging & Gated Production Canary Rollout
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy-staging:
+    name: Phase 2 — Build & Deploy to Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      - name: Build & Push Immutable Container Image
+        run: |
+          gcloud builds submit --tag "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/study-coach-agent-repo/study-coach:${{ github.sha }}" .
+
+      - name: Deploy Staging via Terraform
+        uses: hashicorp/setup-terraform@v3
+      - working-directory: terraform
+        run: |
+          terraform init
+          terraform apply -auto-approve \
+            -var="project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var="region=${{ vars.GCP_REGION }}" \
+            -var="app_env=staging" \
+            -var="container_image=${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/study-coach-agent-repo/study-coach:${{ github.sha }}"
+
+  deploy-production:
+    name: Phase 3 — Manual-Approval Production Canary Rollout
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production # Requires Product Owner / Reviewer sign-off in GitHub Environments
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+
+      - name: Promote Validated Image to Production (10% Canary)
+        uses: hashicorp/setup-terraform@v3
+      - working-directory: terraform
+        run: |
+          terraform init
+          terraform apply -auto-approve \
+            -var="project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var="region=${{ vars.GCP_REGION }}" \
+            -var="app_env=production" \
+            -var="canary_traffic_percent=10" \
+            -var="container_image=${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/study-coach-agent-repo/study-coach:${{ github.sha }}"

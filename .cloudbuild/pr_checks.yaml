@@ -1,0 +1,22 @@
+# Cloud Build Phase 1: PR Quality, Security & Evaluation Gate (Agent Starter Pack pattern)
+steps:
+  - name: "python:3.12-slim"
+    id: "install-and-lint"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        pip install --no-cache-dir uv
+        uv sync --extra dev
+        uv run ruff check study_coach mcp_server tests
+        uv run bandit -r study_coach mcp_server -ll
+
+  - name: "python:3.12-slim"
+    id: "unit-and-eval-gate"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        pip install --no-cache-dir uv
+        uv sync --extra dev
+        uv run pytest tests/unit tests/evals

@@ -1,0 +1,29 @@
+# Cloud Build Phase 3: Build Immutable Image & Deploy to Cloud Run with Secret Manager
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/study-coach-agent-repo/study-coach:$SHORT_SHA"
+      - "."
+
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/study-coach-agent-repo/study-coach:$SHORT_SHA"
+
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: "gcloud"
+    args:
+      - "run"
+      - "deploy"
+      - "study-coach-agent"
+      - "--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/study-coach-agent-repo/study-coach:$SHORT_SHA"
+      - "--region=${_REGION}"
+      - "--set-env-vars=APP_ENV=production,USE_SECRET_MANAGER=TRUE,ENABLE_CLOUD_TRACE=TRUE"
+      - "--set-secrets=GOOGLE_API_KEY=study-coach-gemini-api-key:latest"
+      - "--no-traffic"
+      - "--tag=canary"
+
+substitutions:
+  _REGION: "us-central1"
