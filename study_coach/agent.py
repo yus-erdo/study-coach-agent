@@ -19,6 +19,7 @@ History Compaction, Persistent Sessions, Async Memory, and OpenTelemetry Tracing
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Any
 
 from study_coach.config.models import ModelRouter, TaskComplexity
@@ -218,7 +219,5 @@ def build_runner(settings: Settings | None = None) -> Any:
 root_agent: Any = None
 app: Any = None
 memory_consolidator: AsyncMemoryConsolidator | None = None
-try:
+with suppress(ImportError):
     root_agent, app, memory_consolidator = build_study_coach_system()
-except ImportError:  # Allows importing submodules in minimal environments without google-adk
-    pass
