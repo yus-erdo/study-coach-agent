@@ -215,9 +215,10 @@ def build_runner(settings: Settings | None = None) -> Any:
 
 
 # Standard ADK module-level exports for `adk web`, `adk run`, and `adk eval`
+root_agent: Any = None
+app: Any = None
+memory_consolidator: AsyncMemoryConsolidator | None = None
 try:
     root_agent, app, memory_consolidator = build_study_coach_system()
 except ImportError:  # Allows importing submodules in minimal environments without google-adk
-    root_agent = None
-    app = None
-    memory_consolidator = None
+    pass

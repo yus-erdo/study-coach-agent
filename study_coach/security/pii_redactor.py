@@ -96,7 +96,7 @@ class PIIScrubber:
                 {"name": "PERSON_NAME"},
             ]
         }
-        deidentify_config = {
+        deidentify_config: dict[str, Any] = {
             "info_type_transformations": {
                 "transformations": [
                     {

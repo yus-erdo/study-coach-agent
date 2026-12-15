@@ -18,98 +18,104 @@ from mcp.types import TextContent, Tool
 
 from study_coach.memory.db_init import DEFAULT_DB_PATH, init_knowledge_db
 
-server = Server("study-coach-knowledge-base")
+server: Any = Server("study-coach-knowledge-base")
 
 
 @server.list_tools()
 async def list_tools() -> list[Tool]:
     """Expose strictly typed MCP tools with explicit JSON Schemas."""
     return [
-        Tool(
-            name="search_curriculum_knowledge_base",
-            description=(
-                "Search the persistent curriculum knowledge base for verified study notes and common "
-                "misconceptions matching a keyword or topic ID. Use before authoring explanations or quizzes."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "minLength": 2,
-                        "description": "Topic ID, title, or keyword (e.g., 'binary search', 'cs-dp', 'CAP').",
+        Tool.model_validate(
+            {
+                "name": "search_curriculum_knowledge_base",
+                "description": (
+                    "Search the persistent curriculum knowledge base for verified study notes and common "
+                    "misconceptions matching a keyword or topic ID. Use before authoring explanations or quizzes."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "minLength": 2,
+                            "description": "Topic ID, title, or keyword (e.g., 'binary search', 'cs-dp', 'CAP').",
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10,
+                            "default": 5,
+                            "description": "Maximum number of curriculum entries to return.",
+                        },
                     },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 10,
-                        "default": 5,
-                        "description": "Maximum number of curriculum entries to return.",
-                    },
+                    "required": ["query"],
+                    "additionalProperties": False,
                 },
-                "required": ["query"],
-                "additionalProperties": False,
-            },
+            }
         ),
-        Tool(
-            name="upsert_study_flashcard",
-            description=(
-                "Create or update a persistent spaced-repetition flashcard linked to an existing curriculum topic_id. "
-                "Idempotent on (topic_id, front_question)."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "topic_id": {
-                        "type": "string",
-                        "description": "Valid curriculum topic_id (e.g., 'cs-bst', 'cs-dp').",
+        Tool.model_validate(
+            {
+                "name": "upsert_study_flashcard",
+                "description": (
+                    "Create or update a persistent spaced-repetition flashcard linked to an existing curriculum topic_id. "
+                    "Idempotent on (topic_id, front_question)."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "topic_id": {
+                            "type": "string",
+                            "description": "Valid curriculum topic_id (e.g., 'cs-bst', 'cs-dp').",
+                        },
+                        "front_question": {
+                            "type": "string",
+                            "minLength": 5,
+                            "description": "Clear question prompt for the front of the flashcard.",
+                        },
+                        "back_answer": {
+                            "type": "string",
+                            "minLength": 3,
+                            "description": "Concise, accurate answer for the back of the flashcard.",
+                        },
+                        "difficulty": {
+                            "type": "string",
+                            "enum": ["easy", "medium", "hard"],
+                            "default": "medium",
+                            "description": "Calibrated difficulty tier.",
+                        },
                     },
-                    "front_question": {
-                        "type": "string",
-                        "minLength": 5,
-                        "description": "Clear question prompt for the front of the flashcard.",
-                    },
-                    "back_answer": {
-                        "type": "string",
-                        "minLength": 3,
-                        "description": "Concise, accurate answer for the back of the flashcard.",
-                    },
-                    "difficulty": {
-                        "type": "string",
-                        "enum": ["easy", "medium", "hard"],
-                        "default": "medium",
-                        "description": "Calibrated difficulty tier.",
-                    },
+                    "required": ["topic_id", "front_question", "back_answer"],
+                    "additionalProperties": False,
                 },
-                "required": ["topic_id", "front_question", "back_answer"],
-                "additionalProperties": False,
-            },
+            }
         ),
-        Tool(
-            name="list_weak_curriculum_topics",
-            description=(
-                "List curriculum topics ordered by lowest learner mastery score so the Study Coach can "
-                "prioritize weak areas during adaptive study planning."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "learner_id": {
-                        "type": "string",
-                        "minLength": 2,
-                        "description": "Anonymized learner identifier (never an email or raw PII).",
+        Tool.model_validate(
+            {
+                "name": "list_weak_curriculum_topics",
+                "description": (
+                    "List curriculum topics ordered by lowest learner mastery score so the Study Coach can "
+                    "prioritize weak areas during adaptive study planning."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "learner_id": {
+                            "type": "string",
+                            "minLength": 2,
+                            "description": "Anonymized learner identifier (never an email or raw PII).",
+                        },
+                        "max_mastery_threshold": {
+                            "type": "number",
+                            "minimum": 0.0,
+                            "maximum": 1.0,
+                            "default": 0.75,
+                            "description": "Return topics with mastery_score at or below this threshold.",
+                        },
                     },
-                    "max_mastery_threshold": {
-                        "type": "number",
-                        "minimum": 0.0,
-                        "maximum": 1.0,
-                        "default": 0.75,
-                        "description": "Return topics with mastery_score at or below this threshold.",
-                    },
+                    "required": ["learner_id"],
+                    "additionalProperties": False,
                 },
-                "required": ["learner_id"],
-                "additionalProperties": False,
-            },
+            }
         ),
     ]
 
