@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     use_cloud_dlp: bool = Field(default=False)
     policy_file_path: str = Field(default="policies.yaml")
 
-    # A2A Server
-    a2a_host: str = Field(default="0.0.0.0")
+    # A2A Server (bind loopback by default; override via A2A_HOST env var in containers)
+    a2a_host: str = Field(default="127.0.0.1")
     a2a_port: int = Field(default=8001)
 
 
