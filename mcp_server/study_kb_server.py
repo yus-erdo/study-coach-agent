@@ -1,123 +1,21 @@
 """Standalone MCP (Model Context Protocol) stdio server for the Study Coach Knowledge Base.
 
-Exposes a persistent SQLite curriculum & flashcard database over MCP with:
+Exposes a persistent SQLite curriculum & flashcard database over MCP using `FastMCP` with:
 - Descriptive tool names (search_curriculum_knowledge_base, upsert_study_flashcard, list_weak_curriculum_topics)
-- Explicit JSON Schemas for all tool arguments
+- Strict type annotations automatically compiled into explicit JSON Schemas
 - Guided, structured JSON error responses for LLM self-recovery
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
-from typing import Any
+from typing import Any, Literal
 
-from mcp.server import Server
-from mcp.server.stdio import stdio_server
-from mcp.types import TextContent, Tool
+from mcp.server.fastmcp import FastMCP
 
 from study_coach.memory.db_init import DEFAULT_DB_PATH, init_knowledge_db
 
-server: Any = Server("study-coach-knowledge-base")
-
-
-@server.list_tools()
-async def list_tools() -> list[Tool]:
-    """Expose strictly typed MCP tools with explicit JSON Schemas."""
-    return [
-        Tool.model_validate(
-            {
-                "name": "search_curriculum_knowledge_base",
-                "description": (
-                    "Search the persistent curriculum knowledge base for verified study notes and common "
-                    "misconceptions matching a keyword or topic ID. Use before authoring explanations or quizzes."
-                ),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "query": {
-                            "type": "string",
-                            "minLength": 2,
-                            "description": "Topic ID, title, or keyword (e.g., 'binary search', 'cs-dp', 'CAP').",
-                        },
-                        "limit": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 10,
-                            "default": 5,
-                            "description": "Maximum number of curriculum entries to return.",
-                        },
-                    },
-                    "required": ["query"],
-                    "additionalProperties": False,
-                },
-            }
-        ),
-        Tool.model_validate(
-            {
-                "name": "upsert_study_flashcard",
-                "description": (
-                    "Create or update a persistent spaced-repetition flashcard linked to an existing curriculum topic_id. "
-                    "Idempotent on (topic_id, front_question)."
-                ),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "topic_id": {
-                            "type": "string",
-                            "description": "Valid curriculum topic_id (e.g., 'cs-bst', 'cs-dp').",
-                        },
-                        "front_question": {
-                            "type": "string",
-                            "minLength": 5,
-                            "description": "Clear question prompt for the front of the flashcard.",
-                        },
-                        "back_answer": {
-                            "type": "string",
-                            "minLength": 3,
-                            "description": "Concise, accurate answer for the back of the flashcard.",
-                        },
-                        "difficulty": {
-                            "type": "string",
-                            "enum": ["easy", "medium", "hard"],
-                            "default": "medium",
-                            "description": "Calibrated difficulty tier.",
-                        },
-                    },
-                    "required": ["topic_id", "front_question", "back_answer"],
-                    "additionalProperties": False,
-                },
-            }
-        ),
-        Tool.model_validate(
-            {
-                "name": "list_weak_curriculum_topics",
-                "description": (
-                    "List curriculum topics ordered by lowest learner mastery score so the Study Coach can "
-                    "prioritize weak areas during adaptive study planning."
-                ),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "learner_id": {
-                            "type": "string",
-                            "minLength": 2,
-                            "description": "Anonymized learner identifier (never an email or raw PII).",
-                        },
-                        "max_mastery_threshold": {
-                            "type": "number",
-                            "minimum": 0.0,
-                            "maximum": 1.0,
-                            "default": 0.75,
-                            "description": "Return topics with mastery_score at or below this threshold.",
-                        },
-                    },
-                    "required": ["learner_id"],
-                    "additionalProperties": False,
-                },
-            }
-        ),
-    ]
+mcp_server = FastMCP("study-coach-knowledge-base")
 
 
 def handle_mcp_tool_call(
@@ -243,20 +141,70 @@ def handle_mcp_tool_call(
         conn.close()
 
 
-@server.call_tool()
-async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
-    """MCP tool execution handler returning serialized JSON."""
-    payload = handle_mcp_tool_call(name, arguments or {})
-    return [TextContent(type="text", text=json.dumps(payload))]
+@mcp_server.tool()
+def search_curriculum_knowledge_base(query: str, limit: int = 5) -> str:
+    """Search the persistent curriculum knowledge base for verified study notes and misconceptions.
+
+    Args:
+        query: Topic ID, title, or keyword (minimum 2 characters, e.g., 'binary search', 'CAP').
+        limit: Maximum number of curriculum entries to return (1–10).
+
+    Returns:
+        Serialized JSON with matching curriculum records or guided recovery instructions.
+    """
+    return json.dumps(handle_mcp_tool_call("search_curriculum_knowledge_base", {"query": query, "limit": limit}))
 
 
-async def main() -> None:
-    """Run the Study Coach Knowledge Base MCP server over stdio."""
-    init_knowledge_db()
-    async with stdio_server() as (read_stream, write_stream):
-        init_options = server.create_initialization_options()
-        await server.run(read_stream, write_stream, init_options)
+@mcp_server.tool()
+def upsert_study_flashcard(
+    topic_id: str,
+    front_question: str,
+    back_answer: str,
+    difficulty: Literal["easy", "medium", "hard"] = "medium",
+) -> str:
+    """Create or update a persistent spaced-repetition flashcard linked to an existing topic_id.
+
+    Args:
+        topic_id: Valid curriculum topic_id (e.g., 'cs-bst', 'cs-dp', 'sys-cap').
+        front_question: Clear question prompt for the front of the flashcard.
+        back_answer: Concise, accurate answer for the back of the flashcard.
+        difficulty: Calibrated difficulty tier ('easy', 'medium', or 'hard').
+
+    Returns:
+        Serialized JSON confirmation or guided error response.
+    """
+    return json.dumps(
+        handle_mcp_tool_call(
+            "upsert_study_flashcard",
+            {
+                "topic_id": topic_id,
+                "front_question": front_question,
+                "back_answer": back_answer,
+                "difficulty": difficulty,
+            },
+        )
+    )
+
+
+@mcp_server.tool()
+def list_weak_curriculum_topics(learner_id: str, max_mastery_threshold: float = 0.75) -> str:
+    """List curriculum topics ordered by lowest learner mastery score for adaptive study planning.
+
+    Args:
+        learner_id: Anonymized learner identifier (never an email or raw PII).
+        max_mastery_threshold: Return topics with mastery_score at or below this threshold (0.0–1.0).
+
+    Returns:
+        Serialized JSON list of weak curriculum topics.
+    """
+    return json.dumps(
+        handle_mcp_tool_call(
+            "list_weak_curriculum_topics",
+            {"learner_id": learner_id, "max_mastery_threshold": max_mastery_threshold},
+        )
+    )
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    init_knowledge_db()
+    mcp_server.run(transport="stdio")
