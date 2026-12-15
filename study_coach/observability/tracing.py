@@ -37,10 +37,15 @@ def configure_tracing(
     global _TRACING_INITIALIZED
     cfg = settings or get_settings()
 
-    if _TRACING_INITIALIZED and custom_exporter is None:
-        provider = trace.get_tracer_provider()
-        if isinstance(provider, TracerProvider):
-            return provider
+    existing = trace.get_tracer_provider()
+    if isinstance(existing, TracerProvider):
+        if custom_exporter is not None:
+            existing.add_span_processor(SimpleSpanProcessor(custom_exporter))
+        _TRACING_INITIALIZED = True
+        return existing
+
+    if _TRACING_INITIALIZED and custom_exporter is None and isinstance(existing, TracerProvider):
+        return existing
 
     resource = Resource.create(
         {
