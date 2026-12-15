@@ -21,12 +21,12 @@ resource "google_service_account" "study_coach_sa" {
 
 locals {
   runtime_roles = [
-    "roles/aiplatform.user",            # Vertex AI Gemini & Memory Bank access
+    "roles/aiplatform.user", # Vertex AI Gemini & Memory Bank access
     "roles/secretmanager.secretAccessor", # Fetch API keys / DB secrets at runtime
-    "roles/cloudtrace.agent",           # Export OpenTelemetry distributed traces
-    "roles/logging.logWriter",          # Write structured JSON logs
-    "roles/monitoring.metricWriter",    # Publish operational metrics
-    "roles/dlp.user",                   # Optional Cloud DLP PII redaction
+    "roles/cloudtrace.agent", # Export OpenTelemetry distributed traces
+    "roles/logging.logWriter", # Write structured JSON logs
+    "roles/monitoring.metricWriter", # Publish operational metrics
+    "roles/dlp.user", # Optional Cloud DLP PII redaction
   ]
 }
 
